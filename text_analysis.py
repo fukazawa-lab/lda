@@ -58,7 +58,7 @@ def word_cloud(tokens, max_words=100):
 
 def cooccurrence(tokens, top_words=30, min_count=3):
     from pyvis.network import Network
-    from IPython.display import IFrame
+    from IPython.display import HTML
     common = set(w for w, _ in Counter(w for doc in tokens for w in set(doc)).most_common(top_words))
     pairs = Counter(pair for doc in tokens for pair in combinations(sorted(set(doc) & common), 2))
     net = Network(height="750px", width="100%", notebook=True, cdn_resources="in_line")
@@ -72,9 +72,28 @@ def cooccurrence(tokens, top_words=30, min_count=3):
     if not net.get_edges():
         print("共起がありません。min_countを下げてください。")
         return net
-    net.toggle_physics(True)
+    net.set_options("""{
+      "physics": {
+        "enabled": true,
+        "solver": "barnesHut",
+        "barnesHut": {
+          "gravitationalConstant": -2000,
+          "centralGravity": 0.15,
+          "springLength": 150,
+          "springConstant": 0.04,
+          "damping": 0.65,
+          "avoidOverlap": 0.5
+        },
+        "maxVelocity": 12,
+        "minVelocity": 0.75,
+        "timestep": 0.35,
+        "adaptiveTimestep": true,
+        "stabilization": {"enabled": true, "iterations": 1500, "fit": true}
+      },
+      "interaction": {"dragNodes": true, "dragView": true, "zoomView": true}
+    }""")
     net.write_html("cooccurrence_network.html", notebook=True, open_browser=False)
-    display(IFrame("cooccurrence_network.html", width="100%", height=760))
+    display(HTML(filename="cooccurrence_network.html"))
     return net
 
 def tfidf(documents, X, words, top_n=10):
