@@ -57,33 +57,44 @@ def word_cloud(tokens, max_words=100):
     return freq
 
 def cooccurrence(tokens, top_words=30, min_count=3):
-    """共起ネットワークを静止画で表示する。"""
-    import networkx as nx
-    freq = Counter(w for doc in tokens for w in set(doc))
-    common = set(w for w, _ in freq.most_common(top_words))
-    pairs = Counter(pair for doc in tokens
-                    for pair in combinations(sorted(set(doc) & common), 2))
-    G = nx.Graph()
+    from pyvis.network import Network
+    from IPython.display import HTML
+    common = set(w for w, _ in Counter(w for doc in tokens for w in set(doc)).most_common(top_words))
+    pairs = Counter(pair for doc in tokens for pair in combinations(sorted(set(doc) & common), 2))
+    net = Network(height="750px", width="100%", notebook=True, cdn_resources="in_line")
     for (a, b), count in pairs.items():
-        if count >= min_count:
-            G.add_edge(a, b, weight=count)
-    if not G.number_of_edges():
+        if count < min_count:
+            continue
+        for node in (a, b):
+            if node not in net.get_nodes():
+                net.add_node(node, label=node, title=node, color="#87cefa")
+        net.add_edge(a, b, value=count, title=f"共起回数: {count}")
+    if not net.get_edges():
         print("共起がありません。min_countを下げてください。")
-        return G
-    pos = nx.spring_layout(G, seed=42, weight="weight", iterations=100)
-    max_freq = max(freq[w] for w in G)
-    max_weight = max(d["weight"] for _, _, d in G.edges(data=True))
-    plt.figure(figsize=(12, 9))
-    nx.draw_networkx_edges(G, pos, alpha=.4,
-        width=[.5 + 4*d["weight"]/max_weight for _, _, d in G.edges(data=True)])
-    nx.draw_networkx_nodes(G, pos, node_color="#87cefa", alpha=.85,
-        node_size=[300 + 2200*freq[w]/max_freq for w in G])
-    nx.draw_networkx_labels(G, pos, font_family="IPAexGothic", font_size=11)
-    plt.title("共起ネットワーク")
-    plt.axis("off")
-    plt.tight_layout()
-    plt.show()
-    return G
+        return net
+    net.set_options("""{
+      "physics": {
+        "enabled": true,
+        "solver": "barnesHut",
+        "barnesHut": {
+          "gravitationalConstant": -2000,
+          "centralGravity": 0.15,
+          "springLength": 150,
+          "springConstant": 0.04,
+          "damping": 0.65,
+          "avoidOverlap": 0.5
+        },
+        "maxVelocity": 12,
+        "minVelocity": 0.75,
+        "timestep": 0.35,
+        "adaptiveTimestep": true,
+        "stabilization": {"enabled": true, "iterations": 1500, "fit": true}
+      },
+      "interaction": {"dragNodes": true, "dragView": true, "zoomView": true}
+    }""")
+    net.write_html("cooccurrence_network.html", notebook=True, open_browser=False)
+    display(HTML(filename="cooccurrence_network.html"))
+    return net
 
 def tfidf(documents, X, words, top_n=10):
     T = TfidfTransformer().fit_transform(X)
