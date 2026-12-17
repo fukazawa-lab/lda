@@ -3,6 +3,8 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 import re
+import csv
+from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -24,11 +26,22 @@ def upload_text():
         raise ValueError('txtファイルを1つアップロードしてください。')
     return names[0]
 
-def prepare(file_name, extra_stop_words=()):
+def prepare(file_name, extra_stop_words=(), user_words=()):
     documents = [s.strip() for s in Path(file_name).read_text(encoding='utf-8-sig').splitlines() if s.strip()]
     if not documents:
         raise ValueError('文書がありません。')
-    tokenizer = Tokenizer()
+    # ユーザー辞書：分割したくない単語を名詞として登録
+    user_words = list(dict.fromkeys(word.strip() for word in user_words if word.strip()))
+    if user_words:
+        with TemporaryDirectory() as tmpdir:
+            dic_path = Path(tmpdir) / 'user_dic.csv'
+            with dic_path.open('w', encoding='utf-8', newline='') as f:
+                writer = csv.writer(f, lineterminator='\n')
+                for word in user_words:
+                    writer.writerow([word, '名詞', word])
+            tokenizer = Tokenizer(str(dic_path), udic_type='simpledic', udic_enc='utf8')
+    else:
+        tokenizer = Tokenizer()
     stop = STOP_WORDS | set(extra_stop_words)
     tokens = [[t.base_form for t in tokenizer.tokenize(s)
                if t.part_of_speech.split(',')[0] == '名詞'
